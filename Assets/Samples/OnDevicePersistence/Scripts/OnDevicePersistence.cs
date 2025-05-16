@@ -4,6 +4,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using System.IO;
+using System;
 public class OnDevicePersistence : MonoBehaviour
 {
     [Header("Managers")]
@@ -54,6 +55,12 @@ public class OnDevicePersistence : MonoBehaviour
     [SerializeField]
     private Button _exitInGameButton;
 
+    public GameObject prefabTest;
+    GameObject heldObject = null;
+    bool spawned = false;
+    bool scanFinished = false;
+    bool placementConfirmed = false;
+
     //files to save to
     public static string k_mapFileName = "ADHocMapFile";
     public static string k_objectsFileName = "ADHocObjectsFile";
@@ -63,7 +70,11 @@ public class OnDevicePersistence : MonoBehaviour
     /// </summary>
     void Start()
     {
-        SetUp_CreateMenu();
+        SetUp_ScanMenu();
+    }
+
+    void Update() {
+        if (scanFinished && !placementConfirmed) CreateAndPlaceCube(Vector3.zero);
     }
     
     /// <summary>
@@ -151,12 +162,14 @@ public class OnDevicePersistence : MonoBehaviour
     private void SetUp_ScanMenu()
     {
         Teardown_CreateMenu();
+        _exitScanMapButton.enabled = false;
+
         _scanMapPanel.SetActive(true);
         _startScanning.onClick.AddListener(StartScanning);
-        _exitScanMapButton.onClick.AddListener(Exit);
+        //_exitScanMapButton.onClick.AddListener(Exit);
         
         _startScanning.interactable=true;
-        _exitScanMapButton.interactable=true;
+        //_exitScanMapButton.interactable=true;
     }
     
     private void Teardown_ScanningMenu()
@@ -242,16 +255,77 @@ public class OnDevicePersistence : MonoBehaviour
     /// </summary>
     private void SetUp_InGameMenu()
     {
+        scanFinished = true;
         Teardown_LocalizeMenu();
         Teardown_ScanningMenu();
         
+        _deleteCubesButton.enabled = false;
+        _exitInGameButton.enabled = false;
+
         _inGamePanel.SetActive(true);
-        _placeCubeButton.onClick.AddListener(PlaceCube);
-        _deleteCubesButton.onClick.AddListener(DeleteCubes);
-        _exitInGameButton.onClick.AddListener(Exit);
+        _placeCubeButton.onClick.AddListener(ConfirmPlacement);
+        //_deleteCubesButton.onClick.AddListener(DeleteCubes);
+        //_exitInGameButton.onClick.AddListener(Exit);
         
         _placeCubeButton.interactable=true;
-        _exitInGameButton.interactable=true;
+        //_exitInGameButton.interactable=true;
+    }
+
+    private void ConfirmPlacement()
+    {
+        if (placementConfirmed) return;
+
+        _placeCubeButton.interactable = false;
+        placementConfirmed = true;
+        GameObject sizing = heldObject.transform.Find("Sizing").gameObject;
+        GameObject ring = sizing.transform.Find("SummonRing").gameObject;
+        GameObject stage = sizing.transform.Find("ActualStage").gameObject;
+
+        StartCoroutine(CoroutineSpawnStage(stage, ring));
+    }
+
+    private IEnumerator CoroutineSpawnStage(GameObject stage, GameObject ring) {
+        const float DISTANCE = 1.5f;
+        const float SPEED = 1.5f;
+
+        Vector3 targetRotation = Camera.main.transform.position;
+        targetRotation.y = stage.transform.position.y;
+        stage.transform.LookAt(targetRotation);
+        stage.transform.rotation *= Quaternion.Euler(0, 45, 0);
+
+        Vector3 originalPosition = stage.transform.position;
+        stage.transform.position -= Vector3.up * DISTANCE;
+        stage.SetActive(true);
+
+        float elapsed = 0f;
+        while (elapsed < DISTANCE) {
+            stage.transform.position += Vector3.up * SPEED * Time.deltaTime;
+            elapsed += SPEED * Time.deltaTime;
+            yield return null;
+        }
+
+        stage.transform.position = originalPosition;
+        ring.SetActive(false);
+
+        yield return new WaitForSeconds(0.5f);
+
+        GameObject audioVisualizer = stage.transform.Find("AudioVisualizer").gameObject;
+        StartCoroutine(CoroutinePlaySongs(audioVisualizer));
+    }
+
+    private IEnumerator CoroutinePlaySongs(GameObject audioVisualizer) {
+        GameObject audioPeerGameObject = audioVisualizer.transform.Find("AudioPeer").gameObject;
+        AudioPeer audioPeer = audioPeerGameObject.GetComponent<AudioPeer>();
+
+        foreach (AudioSource source in audioPeer.audioSources) {
+            source.Play();
+            Debug.Log($"Playing song {source.gameObject.name}");
+            while (source.isPlaying) {
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.5f);
+        }
+
     }
     
     private void Teardown_InGameMenu()
@@ -265,15 +339,61 @@ public class OnDevicePersistence : MonoBehaviour
     /// <summary>
     /// Manging the cude placement/storage and anchoring to map function
     /// </summary>
-    private GameObject CreateAndPlaceCube(Vector3 localPos)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        
-        //add it under the anchor on our map.
-        _tracker.AddObjectToAnchor(go);
-        go.transform.localPosition = localPos;
-        //make it smaller.
-        go.transform.localScale = new Vector3(0.2f,0.2f,0.2f);
+    private GameObject CreateAndPlaceCube(Vector3 localPos) {
+        RaycastHit? hitOption = null;
+        Vector3 rayOrigin = Camera.main.transform.position;
+        Vector3 rayDirection = Camera.main.transform.forward;
+        float rayDistance = 1000f;
+
+        RaycastHit[] hits = Physics.RaycastAll(rayOrigin, rayDirection, rayDistance);
+
+        foreach (RaycastHit rHit in hits) {
+            if (heldObject) {
+                GameObject testThing = heldObject.transform.Find("Stage").gameObject;
+                if (rHit.collider.gameObject == testThing) {
+                    continue;
+                }
+            }
+            hitOption = rHit;
+            break;
+        }
+
+        if (hitOption.HasValue) {
+            Debug.DrawRay(rayOrigin, rayDirection * hitOption.Value.distance, Color.green);
+        }
+        else {
+            Debug.DrawRay(rayOrigin, rayDirection * rayDistance, Color.red);
+            return null;
+        }
+        RaycastHit hit = hitOption.Value;
+
+        localPos = hit.point;
+
+        GameObject go;
+        if (!spawned) {
+            go = Instantiate(prefabTest, localPos, Quaternion.identity);
+            heldObject = go;
+            spawned = true;
+            _tracker.AddObjectToAnchor(go);
+            go.transform.position = localPos;
+        }
+        else {
+            go = heldObject;
+            heldObject.transform.position = localPos;
+        }
+
+        GameObject thing = go.transform.Find("Stage").gameObject;
+
+        Rigidbody rb = thing.GetComponent<Rigidbody>();
+        rb.linearVelocity = Vector3.zero;
+        thing.transform.rotation = Quaternion.identity;
+
+        heldObject.transform.position = hit.point;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.useGravity = false;
+        rb.constraints = RigidbodyConstraints.FreezeAll;
+
         return go;
     }
 
@@ -287,7 +407,7 @@ public class OnDevicePersistence : MonoBehaviour
       
         using (StreamWriter sw = File.AppendText(path))
         {
-            sw.WriteLine(go.transform.localPosition);
+            if (go) sw.WriteLine(go.transform.localPosition);
         }
     }
 
