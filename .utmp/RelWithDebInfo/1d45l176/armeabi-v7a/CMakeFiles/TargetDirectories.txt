@@ -1,0 +1,5 @@
+C:/Users/Jano/Desktop/test/ardk-samples/.utmp/RelWithDebInfo/1d45l176/armeabi-v7a/CMakeFiles/edit_cache.dir
+C:/Users/Jano/Desktop/test/ardk-samples/.utmp/RelWithDebInfo/1d45l176/armeabi-v7a/CMakeFiles/rebuild_cache.dir
+C:/Users/Jano/Desktop/test/ardk-samples/.utmp/RelWithDebInfo/1d45l176/armeabi-v7a/FramePacing/CMakeFiles/swappywrapper.dir
+C:/Users/Jano/Desktop/test/ardk-samples/.utmp/RelWithDebInfo/1d45l176/armeabi-v7a/FramePacing/CMakeFiles/edit_cache.dir
+C:/Users/Jano/Desktop/test/ardk-samples/.utmp/RelWithDebInfo/1d45l176/armeabi-v7a/FramePacing/CMakeFiles/rebuild_cache.dir

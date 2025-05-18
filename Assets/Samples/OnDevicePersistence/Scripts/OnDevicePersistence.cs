@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.IO;
 using System;
+using UnityEngine.Rendering.PostProcessing;
 public class OnDevicePersistence : MonoBehaviour
 {
     [Header("Managers")]
@@ -55,11 +56,55 @@ public class OnDevicePersistence : MonoBehaviour
     [SerializeField]
     private Button _exitInGameButton;
 
+    [Header("Prefab to spawn")]
     public GameObject prefabTest;
     GameObject heldObject = null;
     bool spawned = false;
     bool scanFinished = false;
     bool placementConfirmed = false;
+
+    [Header("UX - Music Player")]
+    [SerializeField] 
+    private GameObject _musicPlayerPanel;
+
+    [SerializeField] 
+    private GameObject _miniPlayerPanel;
+
+    [SerializeField] 
+    private GameObject _fullPlayerPanel;
+
+    [Header("UX - Mini Player")]
+    [SerializeField]
+    private Text _songInfoName;
+    
+    [SerializeField]
+    private Button _prevSongButton;
+    
+    [SerializeField]
+    private Button _playSongButton;
+
+    [SerializeField]
+    private Button _pauseSongButton;
+
+    [SerializeField]
+    private Button _nextSongButton;
+
+    [Header("UX - Full Player")]
+    [SerializeField]
+    private Button _fullPlayerDropdownButton;
+
+    [SerializeField]
+    private GameObject _progressBarPanel;
+
+    GameObject guitarrist;
+    GameObject pianist;
+    GameObject bassist;
+    GameObject drummer;
+
+    Animator guitarristAnimator;
+    Animator pianistAnimator;
+    Animator bassistAnimator;
+    Animator drummerAnimator;
 
     //files to save to
     public static string k_mapFileName = "ADHocMapFile";
@@ -69,7 +114,7 @@ public class OnDevicePersistence : MonoBehaviour
     /// Set up to main menu on start
     /// </summary>
     void Start()
-    {
+    {   
         SetUp_ScanMenu();
     }
 
@@ -281,6 +326,23 @@ public class OnDevicePersistence : MonoBehaviour
         GameObject ring = sizing.transform.Find("SummonRing").gameObject;
         GameObject stage = sizing.transform.Find("ActualStage").gameObject;
 
+        GameObject band = stage.transform.Find("Band").gameObject;
+
+        GameObject guitarristOuter = band.transform.Find("Guitarrist").gameObject;
+        GameObject bassistOuter = band.transform.Find("Bassist").gameObject;
+        GameObject pianistOuter = band.transform.Find("Pianist").gameObject;
+        GameObject drummerOuter = band.transform.Find("Drummer").gameObject;
+
+        guitarrist = guitarristOuter.transform.Find("Guitarrist").gameObject;
+        bassist = bassistOuter.transform.Find("Bassist").gameObject;
+        pianist = pianistOuter.transform.Find("Pianist").gameObject;
+        drummer = drummerOuter.transform.Find("Drummer").gameObject;
+
+        guitarristAnimator = guitarrist.GetComponent<Animator>();
+        bassistAnimator = bassist.GetComponent<Animator>();
+        pianistAnimator = pianist.GetComponent<Animator>();
+        drummerAnimator = drummer.GetComponent<Animator>();
+
         StartCoroutine(CoroutineSpawnStage(stage, ring));
     }
 
@@ -309,23 +371,179 @@ public class OnDevicePersistence : MonoBehaviour
 
         yield return new WaitForSeconds(0.5f);
 
+        _inGamePanel.SetActive(false);
+        _musicPlayerPanel.SetActive(true);
+
         GameObject audioVisualizer = stage.transform.Find("AudioVisualizer").gameObject;
         StartCoroutine(CoroutinePlaySongs(audioVisualizer));
     }
+
+    public int currentSongIndex = 0;
+    int songListSize = -1;
+    public AudioSource currentSong = null;
+    public bool isSongPaused = false;
+    public bool isPlayingPending = false;
 
     private IEnumerator CoroutinePlaySongs(GameObject audioVisualizer) {
         GameObject audioPeerGameObject = audioVisualizer.transform.Find("AudioPeer").gameObject;
         AudioPeer audioPeer = audioPeerGameObject.GetComponent<AudioPeer>();
 
-        foreach (AudioSource source in audioPeer.audioSources) {
-            source.Play();
-            Debug.Log($"Playing song {source.gameObject.name}");
-            while (source.isPlaying) {
+        _prevSongButton.onClick.AddListener(HandlePrevSong);
+        _nextSongButton.onClick.AddListener(HandleNextSong);
+        _playSongButton.onClick.AddListener(HandlePlaySong);
+        _pauseSongButton.onClick.AddListener(HandlePauseSong);
+        
+        Button miniPlayerButton = _miniPlayerPanel.GetComponent<Button>();
+        miniPlayerButton.onClick.AddListener(OpenFullPlayer);
+        _fullPlayerDropdownButton.onClick.AddListener(HandleFullPlayerDropdown);
+
+        songListSize = audioPeer.audioSources.Count;
+        for (currentSongIndex = 0; currentSongIndex < audioPeer.audioSources.Count; currentSongIndex++) {
+            currentSong = audioPeer.audioSources[currentSongIndex];
+            HandlePlaySong();
+            _songInfoName.text = currentSong.gameObject.name;
+            while (currentSong.isPlaying || isSongPaused) {
+                HandleProgressBar();
                 yield return null;
             }
             yield return new WaitForSeconds(0.5f);
+            isPlayingPending = false;
+        }
+    }
+
+    private void HandleProgressBar() {
+        float currentTime = currentSong.time;
+        float totalTime = currentSong.clip.length;
+        float progress = currentTime / totalTime;
+        _progressBarPanel.transform.localScale = new Vector3(progress, 1, 1);
+    }
+
+    private void StopCharacterAnimations() {
+        const float FADE = 0.25f;
+        guitarristAnimator.CrossFadeInFixedTime("Idle", FADE);
+        bassistAnimator.CrossFadeInFixedTime("Idle", FADE);
+        pianistAnimator.CrossFadeInFixedTime("Idle", FADE);
+        drummerAnimator.CrossFadeInFixedTime("Idle", FADE);
+        
+        // root motion stuff
+        guitarrist.transform.localPosition = Vector3.zero;
+        guitarrist.transform.localRotation = Quaternion.identity;
+
+        bassist.transform.localPosition = Vector3.zero;
+        bassist.transform.localRotation = Quaternion.identity;
+    }
+
+    private void StartCharacterAnimations() {
+        const float FADE = 0.25f;
+        guitarristAnimator.CrossFadeInFixedTime("Playing", FADE);
+        bassistAnimator.CrossFadeInFixedTime("Playing", FADE);
+        pianistAnimator.CrossFadeInFixedTime("Playing", FADE);
+        drummerAnimator.CrossFadeInFixedTime("Playing", FADE);
+    }
+
+    bool isFullPlayerOpened = false;
+    bool isFullPlayerMoving = false;
+
+    private void OpenFullPlayer() {
+        if (isFullPlayerMoving) {
+            return;
+        }
+        StartCoroutine(CoroutineFullPlayerAnimation(!isFullPlayerOpened));
+    }
+
+    private void HandleFullPlayerDropdown() {
+        if (isFullPlayerMoving) {
+            return;
+        }
+        StartCoroutine(CoroutineFullPlayerAnimation(false));
+    }
+
+    private IEnumerator CoroutineFullPlayerAnimation(bool openingPlayer) {
+        isFullPlayerMoving = true;
+
+        if (openingPlayer)
+            _fullPlayerPanel.SetActive(true);
+
+        Vector3 startPos, endPos;
+
+        if (openingPlayer)
+        {
+            startPos = new Vector3(0, -2280f, 0);
+            endPos = new Vector3(0, 210f, 0);
+        }
+        else
+        {
+            startPos = new Vector3(0, 210f, 0);
+            endPos = new Vector3(0, -2280f, 0);
         }
 
+        float duration = 0.375f;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            float t = elapsed / duration;
+
+            // SmoothStep easing (ease-in-out sigmoid-ish)
+            float easedT = t * t * (3f - 2f * t);
+
+            _fullPlayerPanel.transform.localPosition = Vector3.Lerp(startPos, endPos, easedT);
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        _fullPlayerPanel.transform.localPosition = endPos;
+
+        isFullPlayerMoving = false;
+        isFullPlayerOpened = openingPlayer;
+
+        if (!openingPlayer)
+            _fullPlayerPanel.SetActive(false);
+    }
+
+
+    private void HandlePrevSong() {
+        if (currentSong == null) return;
+        isSongPaused = false;
+        // if early on in the song, actually go to prev song
+        if (currentSong.time < 2f) {
+            currentSongIndex -= 2; // -2 because the for loop is doing ++
+            isPlayingPending = true;
+            currentSongIndex = Mathf.Max(currentSongIndex, -1); // force it to not underflow
+            currentSong.Stop();
+            return;
+        }
+        // if late into the song, reset it instead
+        currentSong.Stop();
+        currentSongIndex--; // -- to cancel the for loop ++
+        isPlayingPending = true;
+    }
+
+    private void HandleNextSong() {
+        if (currentSong == null) return;
+        isSongPaused = false;
+        if (currentSongIndex + 1 == songListSize) return; // do nothing if on last song
+        currentSong.Stop(); // dont increment index because for loop is doing ++
+        isPlayingPending = true;
+    }
+
+    private void HandlePlaySong() {
+        if (currentSong == null) return;
+        isSongPaused = false;
+        currentSong.Play();
+        StartCharacterAnimations();
+        _playSongButton.gameObject.SetActive(false);
+        _pauseSongButton.gameObject.SetActive(true);
+    }
+
+    private void HandlePauseSong() {
+        if (currentSong == null) return;
+        isSongPaused = true;
+        currentSong.Pause();
+        StopCharacterAnimations();
+        _pauseSongButton.gameObject.SetActive(false);
+        _playSongButton.gameObject.SetActive(true);
     }
     
     private void Teardown_InGameMenu()

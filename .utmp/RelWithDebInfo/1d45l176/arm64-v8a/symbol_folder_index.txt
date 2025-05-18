@@ -1,0 +1,1 @@
+C:\Users\Jano\Desktop\test\ardk-samples\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\build\intermediates\cxx\RelWithDebInfo\1d45l176\obj\arm64-v8a
