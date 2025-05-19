@@ -8463,8 +8463,24 @@ PrefabInstance:
       propertyPath: m_Name
       value: StageObject
       objectReference: {fileID: 0}
+    - target: {fileID: 2480242354536396941, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.002
+      objectReference: {fileID: 0}
+    - target: {fileID: 2480242354536396941, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.304
+      objectReference: {fileID: 0}
+    - target: {fileID: 2480242354536396941, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.138
+      objectReference: {fileID: 0}
     - target: {fileID: 2592451611852211705, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
       propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3660970511394535524, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_PlayOnAwake
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3937592826149112616, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
@@ -8473,6 +8489,14 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4842539446642237559, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
       propertyPath: m_ApplyRootMotion
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5162631576906842191, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_SpotAngle
+      value: 45
+      objectReference: {fileID: 0}
+    - target: {fileID: 5162631576906842191, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}
+      propertyPath: m_InnerSpotAngle
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7104133284305083094, guid: 3c3256ba5f3e0e942b91bb2e7d085e76, type: 3}

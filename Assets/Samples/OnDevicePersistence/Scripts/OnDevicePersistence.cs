@@ -348,7 +348,10 @@ public class OnDevicePersistence : MonoBehaviour
 
     private IEnumerator CoroutineSpawnStage(GameObject stage, GameObject ring) {
         const float DISTANCE = 1.5f;
-        const float SPEED = 1.5f;
+        const float SPEED = 1f;
+
+        GameObject audioVisualizer = stage.transform.Find("AudioVisualizer").gameObject;
+        AudioSource clappingSfx = audioVisualizer.transform.Find("EntranceSfx").gameObject.GetComponent<AudioSource>();
 
         Vector3 targetRotation = Camera.main.transform.position;
         targetRotation.y = stage.transform.position.y;
@@ -358,6 +361,8 @@ public class OnDevicePersistence : MonoBehaviour
         Vector3 originalPosition = stage.transform.position;
         stage.transform.position -= Vector3.up * DISTANCE;
         stage.SetActive(true);
+
+        clappingSfx.Play();
 
         float elapsed = 0f;
         while (elapsed < DISTANCE) {
@@ -369,12 +374,11 @@ public class OnDevicePersistence : MonoBehaviour
         stage.transform.position = originalPosition;
         ring.SetActive(false);
 
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(4.25f);
 
         _inGamePanel.SetActive(false);
         _musicPlayerPanel.SetActive(true);
 
-        GameObject audioVisualizer = stage.transform.Find("AudioVisualizer").gameObject;
         StartCoroutine(CoroutinePlaySongs(audioVisualizer));
     }
 
